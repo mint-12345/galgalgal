@@ -1,0 +1,50 @@
+{
+  "script": "src/r2r_recalibration.py",
+  "input": [
+    "data/processed/wafer_table.csv",
+    "results/2026-10-31_\uc804\uc900\ud601_model_compare.csv"
+  ],
+  "seed": 42,
+  "scope": "exploratory train+val",
+  "features": [
+    "start_BACKING_FILM_w",
+    "start_DRESSER_w",
+    "start_POLISH_TABLE_w",
+    "start_DRESSER_TABLE_w",
+    "start_MEMBRANE_w",
+    "start_PSHEET_w"
+  ],
+  "trees": 200,
+  "min_leaf": 5,
+  "rates": [
+    0,
+    2,
+    4,
+    8,
+    16
+  ],
+  "alpha": [
+    0.2,
+    0.5
+  ],
+  "phase_step": 2,
+  "cuts": [
+    247,
+    494,
+    740
+  ],
+  "k": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32
+  ],
+  "onset_index": 107,
+  "tolerance_pct": 5,
+  "sustained_runs": 5,
+  "shock_pct": -10,
+  "output": "S_a123_feedback"
+}
