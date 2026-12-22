@@ -31,18 +31,23 @@
   - `auc_*` 적분(압력 × 시간)에 시간 정보가 그대로 남는다 (SHAP 상관 0.74~0.85).
   - 압력·유량의 평균·표준편차·적분은 연마 중 측정값이라 시작 시점에 알 수 없다.
 - 회전 통계와 웨이퍼 전체로 판정하는 `allzero`도 같은 이유로 쓰지 않는다.
-- **그 결과 `xgb_fv1`·`gp_t1`의 입력은 `rf_start6`과 비슷해진다** (시작 카운터 중심). 이 실험의 예측기 비교는 "같은 정보에서 모델 차이"에 가깝다.
+- **그 결과 `xgb_start10`·`gp_start10`의 입력은 `rf_start6`과 비슷해진다** (시작 카운터 중심). 이 실험의 예측기 비교는 "같은 정보에서 모델 차이"에 가깝다.
 - 후속 과제 (이번 범위 밖): 직전 웨이퍼의 센서 통계를 지연 피처로 쓰는 방안.
+
+**start10 입력 (XGBoost·GP 공통):** `start_{BACKING_FILM,DRESSER,POLISH_TABLE,DRESSER_TABLE,MEMBRANE,PSHEET}_w` 6개(wafer_table)와 `since_{BACKING_FILM,DRESSER,MEMBRANE,PSHEET}_w` 4개(features_v1)를 키 `(WAFER_ID, STAGE)`로 병합한 10개.
+- `since_POLISH_TABLE_w`는 리셋 누락 오류 열이라 뺀다 (#24, 전이학습과 같음).
+- `t_start`는 넣지 않는다. 시간순 평가에서 평가 구간의 `t_start`는 학습 범위 밖이라 모델이 외삽만 한다.
+- 두 예측기의 입력을 똑같이 맞춰, 결과 차이가 학습기 차이인지 입력 차이인지 섞이지 않게 한다. 그래서 GP에도 T1의 입력 선택 규칙(`select_delta`)을 쓰지 않고 10개를 모두 넣는다.
 
 | 이름 | 모델 | 입력 | 비고 |
 |---|---|---|---|
 | `mean` | 학습 평균 | 없음 | 기준선 (= 평균 + EWMA) |
 | `rf_start6` | RF 200그루, min_samples_leaf 5, 시드 42 | `start_*_w` 6개 | 12/19 재현 |
-| `xgb_fv1` | XGBoost, 팀 3.2 고정 설정 (`n_estimators=400, max_depth=4, learning_rate=0.03, subsample=0.8, colsample_bytree=0.8, min_child_weight=3`, 시드 42, `n_jobs=2`), xgboost 3.2.0 | `start_*_w` 6개 (wafer_table) + `since_{BACKING_FILM,DRESSER,MEMBRANE,PSHEET}_w` 4개 (features_v1) = 10개. NaN 그대로 | 시작 시점 입력만 (features_v1에서는 `since_*`만 가져옴). `since_POLISH_TABLE_w`는 리셋 누락 오류 열이라 제외 (#24, 전이학습과 같음) |
-| `gp_t1` | 전이학습 T1과 같은 GP: `Constant × RBF(ARD) + White`, `normalize_y`, `n_restarts_optimizer=5`, 시드 42 | T1의 δ 입력 규칙(`select_delta`: 순서대로 넣되 스피어만 \|ρ\| > 0.9이면 건너뜀, 상한 max(2, n/5))을 따르되, 후보를 시작 시점 값으로 바꾼다: `t_start`, `start_{POLISH_TABLE,DRESSER,MEMBRANE,BACKING_FILM,PSHEET,DRESSER_TABLE}_w`. `P1_on`·`allzero` 쌍은 제외. 결측 채우기·표준화는 학습 216장 기준 | 전이학습 T1을 그대로 쓰지 않고 시작 시점 입력으로 다시 학습. T1 원래 후보 `mean_*_s1`, `P1_on`, `allzero`는 연마 중 값이라 그대로 쓰면 같은 순환 문제가 생김 |
-| `gp_t1_sigma` | `gp_t1`과 같은 예측 | 같음 | EWMA 가중만 다름 (아래) |
+| `xgb_start10` | XGBoost, 팀 3.2 고정 설정 (`n_estimators=400, max_depth=4, learning_rate=0.03, subsample=0.8, colsample_bytree=0.8, min_child_weight=3`, 시드 42, `n_jobs=2`), xgboost 3.2.0 | start10, NaN 그대로 | |
+| `gp_start10` | 전이학습 T1과 같은 GP 설정: `Constant × RBF(ARD) + White`, `normalize_y`, `n_restarts_optimizer=5`, 시드 42 | start10. 결측 채우기(중앙값)·표준화는 학습 216장 기준 (T1 `delta_matrices`와 같은 방식) | 전이학습 T1을 그대로 쓰지 않는다. T1 입력 `mean_*_s1`, `P1_on`, `allzero`는 연마 중 값이라 같은 순환 문제가 생긴다 |
+| `gp_start10_sigma` | `gp_start10`과 같은 예측 | 같음 | EWMA 가중만 다름 (아래) |
 
-**σ 가중 (`gp_t1_sigma`):** 계측 웨이퍼 k의 실측을 반영할 때 α_k = clip(α · σ_ref² / σ_k², 0, 1)을 쓴다.
+**σ 가중 (`gp_start10_sigma`):** 계측 웨이퍼 k의 실측을 반영할 때 α_k = clip(α · σ_ref² / σ_k², 0, 1)을 쓴다.
 - σ_k: 웨이퍼 k의 GP 예측 표준편차 (WhiteKernel 포함, 피처만으로 계산하므로 라벨 불필요).
 - σ_ref: 학습 216장에 대한 GP 예측 표준편차의 중앙값 (시작 시점에 앎).
 - `run_r2r(sigma=None)`의 기존 경로는 바꾸지 않는다. 12/19 재현 테스트가 계속 통과해야 한다.
@@ -69,10 +74,11 @@
 - onset 이후 제거량 상대오차 RMS (%) = `post_pct`. 전체 215장 `rms_pct`, MRR `rmse`도 기록한다.
 - 감지 장수, 복귀 장수 (±5%, 5장 연속, onset부터 셈), 복귀한 설정 수 (위상 50개 중), 주입 전 오경보율.
 - 평균 연마 시간 보정량 (초): |연마 시간 − 180|의 평균. 전체 215장과 onset 이후 둘 다.
+  - 보고서용 메모: 보정량은 목표 180초 기준이다. A-123의 실제 두 구간 시간 합의 중앙값은 약 276초다 (12/19 보고서 1절). 결과 yaml과 요약에 이 문장을 남긴다.
 - 요약은 (예측기, 시나리오, 계측률, α)별 위상 평균·최소·최대·중앙값이다. 12/19 `summarize()`와 같은 열에 위의 추가 열을 더한다.
 
 ## 7. 판정 규칙 (기술 통계, p값 없음)
-- `rf_start6`, `xgb_fv1`, `gp_t1`, `gp_t1_sigma` 각각에 대해 판정한다.
+- `rf_start6`, `xgb_start10`, `gp_start10`, `gp_start10_sigma` 각각에 대해 판정한다.
   - 기준: `step` 시나리오, α = 0.2, 계측률 2·4·8·16% 중 **3개 이상**에서 위상 평균 `post_pct`가 같은 조건의 `mean`보다 **0.3%p 이상 낮을 때**.
   - 기준을 넘으면 그 예측기에 대해 "예측기가 계측 빈도 효과를 넘어선다"로 쓴다.
 - 넘는 예측기가 하나도 없으면 "계측 빈도가 성능을 좌우한다"로 보고한다.
@@ -81,13 +87,13 @@
 ## 8. 출력
 - `results/<실행일>_김혜연_FV1_r2r_rate_runs.csv`: 예측기 × 시나리오(normal, step, drift) × 계측률 × α × 위상별 1행. replacement는 이벤트별 행(`case = replacement`, `event` 열)으로 같은 파일에 넣는다.
 - `results/<실행일>_김혜연_FV1_r2r_rate_summary.csv`: 6절 요약과 7절 판정 행.
-- 두 csv 모두 `featureset` 열을 넣는다 (`intercept`, `start6`, `start10`, `gp_start`).
+- 두 csv 모두 `featureset` 열을 넣는다 (`intercept`, `start6`, `start10`).
 - 각 csv 옆에 같은 이름의 `.yaml`을 둔다. 내용: 코드 커밋 해시, 미커밋 파일 수, 계획 파일 경로, python·scikit-learn·numpy·pandas·xgboost 버전, n_jobs, 입력 파일 sha256, 시드, 위 설정.
 - 기존 파일이 있으면 멈춘다 (덮어쓰기 금지).
 
 ## 9. 예상 (사전 기록)
-- `xgb_fv1`도 `mean`과 큰 차이가 없을 것이다 (판정 기준 미달).
-- `gp_t1_sigma`는 `gp_t1`과 거의 같을 것이다. 같은 레시피 안에서는 WhiteKernel 잡음이 σ 대부분을 차지해 σ_k가 거의 일정할 것으로 본다.
+- `xgb_start10`도 `mean`과 큰 차이가 없을 것이다 (판정 기준 미달).
+- `gp_start10_sigma`는 `gp_start10`과 거의 같을 것이다. 같은 레시피 안에서는 WhiteKernel 잡음이 σ 대부분을 차지해 σ_k가 거의 일정할 것으로 본다.
 - 계측률이 오를수록 step 오차·감지 장수가 줄어드는 경향은 모든 예측기에서 같을 것이다.
 - replacement 구간 오차는 normal 전체와 비슷할 것이다. 리셋 직후 MRR 변화가 ±5% 경보 기준보다 작을 것으로 본다.
 
@@ -98,3 +104,4 @@
 | 날짜 | 변경 | 결과 보기 전/후 |
 |---|---|---|
 | 2026-12-22 | 최초 작성. 예측기 입력을 시작 시점 값으로 제한 (xgb_fv1·gp_t1 모두, 110개 안 기각 사유 4절), replacement 이벤트(헤드 13·120, 드레서 102, 20장, 사례별 기술), gp_t1 + σ 가중 포함 결정 | 전 |
+| 2026-12-22 | **결과 보기 전 수정** (실행 전): ① xgb·gp 입력을 같은 start10(`start_*` 6 + `since_*` 4)으로 통일. `t_start` 제외(평가 구간이 학습 범위 밖이라 외삽만 함), GP의 `select_delta` 미사용(입력 차이와 학습기 차이를 섞지 않기 위함). ② 이름 변경: `xgb_fv1`→`xgb_start10`, `gp_t1`→`gp_start10`, `gp_t1_sigma`→`gp_start10_sigma` (features_v1 전체 피처로 오해받지 않게). ③ 보정량 180초 기준·실제 중앙값 약 276초 메모 추가 | 전 |
