@@ -17,16 +17,23 @@ def measurement_mask(n, rate, phase):
     return np.diff((phase + rate * np.arange(n + 1)) // 100).astype(bool)
 
 
-def run_r2r(y, base_pred, starts, ends, rate, phase, alpha, target, sigma=None, mask=None):
+def run_r2r(y, base_pred, starts, ends, rate, phase, alpha, target, sigma=None, mask=None,
+            sigma_ref=None):
     """웨이퍼별 결과 DataFrame.
 
     y, base_pred, starts, ends: 시작 순서로 정렬된 길이 n 배열 (starts는 오름차순)
     rate, phase: 계측 비율(%)과 시작 위상. mask를 주면 그 마스크를 대신 쓴다 (샘플링 정책용).
     alpha: EWMA 가중치. target: 목표 제거량 (MRR 단위 × 초).
-    sigma: 예측 불확실성으로 EWMA 가중을 조절할 자리. None이면 12/19와 동일 (지금은 None만 지원).
+    sigma: None이면 12/19와 동일. 길이 n의 예측 표준편차를 주면 계측 웨이퍼 k의 가중을
+           α_k = clip(α·sigma_ref²/sigma_k², 0, 1)로 바꾼다 (계획 2026-12-22 4절). sigma_ref 필수.
     """
     if sigma is not None:
-        raise NotImplementedError("sigma 가중은 다음 단계에서 계획을 고정한 뒤 구현")
+        sigma = np.asarray(sigma, float)
+        assert sigma_ref is not None and sigma_ref > 0 and (sigma > 0).all()
+        gains = np.clip(alpha * sigma_ref**2 / sigma**2, 0., 1.)
+    else:
+        assert sigma_ref is None
+        gains = None
     y, base = np.asarray(y, float), np.asarray(base_pred, float)
     starts, ends = np.asarray(starts), np.asarray(ends)
     n = len(y)
@@ -43,7 +50,8 @@ def run_r2r(y, base_pred, starts, ends, rate, phase, alpha, target, sigma=None, 
     for i, t in enumerate(starts):
         while j < len(ids) and ends[ids[j]] < t:
             k = ids[j]
-            state += alpha * (y[k] - base[k] - state)
+            a = alpha if gains is None else gains[k]
+            state += a * (y[k] - base[k] - state)
             j += 1
         adjust[i] = state
         n_used[i] = j

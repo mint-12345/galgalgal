@@ -14,10 +14,12 @@ base_predictions()가 이것을 assert로 확인하므로, 예측기는 반드�
 그때는 Predictor.predict_sequential을 구현하고, 웨이퍼 i의 학습 집합으로
 available_before(pool, t_start_i)만 쓴다. 기본 구현은 한 번 학습 후 일괄 예측이다.
 """
+import warnings
+
 import numpy as np
 from sklearn.ensemble import RandomForestRegressor
 
-from .data import FEATURES_START6, SEED
+from .data import FEATURES_START6, FEATURES_START10, SEED
 
 
 def assert_causal(train, target):
@@ -76,8 +78,61 @@ class RFStart6(Predictor):
         return self.model_.predict(target[self.features])
 
 
-PREDICTORS = {"mean": MeanPredictor, "rf_start6": RFStart6}
-# TODO: 시간순 재학습 XGBoost, A-123 GP (predict_sequential 구현)
+class XGBStart10(Predictor):
+    """팀 3.2 고정 설정 XGBoost, 시작 시점 입력 10개 (start 6 + since 4). NaN 그대로."""
+    name, featureset = "xgb_start10", "start10"
+    features = FEATURES_START10
+    params = dict(n_estimators=400, max_depth=4, learning_rate=0.03, subsample=0.8,
+                  colsample_bytree=0.8, min_child_weight=3, random_state=SEED, n_jobs=2)
+
+    def fit(self, train):
+        from xgboost import XGBRegressor
+        self.model_ = XGBRegressor(**self.params).fit(train[self.features].to_numpy(float),
+                                                      train.MRR.to_numpy(float))
+        return self
+
+    def predict(self, target):
+        return self.model_.predict(target[self.features].to_numpy(float)).astype(float)
+
+
+class GPStart10(Predictor):
+    """전이학습 T1과 같은 GP 설정, 시작 시점 입력 10개 전부 (select_delta 미사용).
+    결측은 학습 쪽 중앙값, 표준화도 학습 쪽 기준. predict 후 sd_(대상), sd_ref_(학습 sd 중앙값)."""
+    name, featureset = "gp_start10", "start10"
+    features = FEATURES_START10
+
+    def _z(self, df):
+        X = df[self.features].to_numpy(float)
+        return (np.where(np.isnan(X), self.med_, X) - self.mu_) / self.sd_x_
+
+    def fit(self, train):
+        from sklearn.gaussian_process import GaussianProcessRegressor
+        from sklearn.gaussian_process.kernels import RBF, ConstantKernel, WhiteKernel
+        T = train[self.features].to_numpy(float)
+        med = np.nanmedian(T, axis=0)
+        self.med_ = np.where(np.isnan(med), 0.0, med)
+        T = np.where(np.isnan(T), self.med_, T)
+        self.mu_, self.sd_x_ = T.mean(0), T.std(0)
+        self.sd_x_[self.sd_x_ == 0] = 1.0
+        kernel = (ConstantKernel(1.0, (1e-2, 1e2)) * RBF(np.ones(T.shape[1]), (1e-2, 1e2))
+                  + WhiteKernel(1.0, (1e-3, 10.0)))
+        self.model_ = GaussianProcessRegressor(kernel, normalize_y=True, n_restarts_optimizer=5,
+                                               random_state=SEED)
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            self.model_.fit(self._z(train), train.MRR.to_numpy(float))
+        self.n_warnings_ = len(w)
+        self.sd_ref_ = float(np.median(self.model_.predict(self._z(train), return_std=True)[1]))
+        return self
+
+    def predict(self, target):
+        mean, self.sd_ = self.model_.predict(self._z(target), return_std=True)
+        return mean
+
+
+PREDICTORS = {"mean": MeanPredictor, "rf_start6": RFStart6,
+              "xgb_start10": XGBStart10, "gp_start10": GPStart10}
+# TODO: 시간순 재학습 예측기 (predict_sequential 구현)
 
 
 def base_predictions(predictor, train, target):
