@@ -1,0 +1,71 @@
+{
+  "kind": "사후 진단 (판정 미사용)",
+  "plan": "docs/plans/2026-12-22_김혜연_r2r_vm_plan.md",
+  "author": "김혜연",
+  "run_date": "2026-12-22",
+  "script": "src/r2r/vm_check.py",
+  "command": "python -m src.r2r.vm_check",
+  "git": {
+    "commit": "ec9fa0aa13973e1049094fadf6248cccbd243054",
+    "branch": "r2r/vm-feedback",
+    "uncommitted_files": 0
+  },
+  "environment": {
+    "python": "3.13.2",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "scikit_learn": "1.9.1",
+    "xgboost": "3.2.0",
+    "os": "Windows-11-10.0.26300-SP0"
+  },
+  "runtime_sec": 1.5,
+  "seed": 42,
+  "n_jobs_xgb": 2,
+  "inputs": {
+    "data/processed/wafer_table.csv": "3aaf498e8562d6e8e55247a33e30b51f8f3c410055eea59e4321400af4ce89ce",
+    "data/processed/features_v1.csv": "31aefa89f84aa209535a03fe12190f7cd4fbd43177be11ba51b22acbde7fc4f8"
+  },
+  "scope": "A-123 train+val, 이상치 제외. test·data/locked/ 미사용. VM 되먹임 결과(PR #37)를 본 뒤의 진단",
+  "rates": [
+    0,
+    2,
+    4,
+    8,
+    12,
+    16
+  ],
+  "phase_step": 2,
+  "alpha": 0.2,
+  "alpha_c": 0.2,
+  "alpha_vm": 0.1,
+  "fills": {
+    "vm": "XGBoost VM (vm_feedback과 같음)",
+    "const": "평가 215장 VM 평균 151.4676의 상수",
+    "oracle": "실측 MRR (완벽한 가상계측, 상한 참고용)"
+  },
+  "not_usable": "const(VM 평균)와 oracle(실측값)은 평가 구간 전체를 보고 만든 값이라 실제 공정에서는 쓸 수 없다. 비교 참고용이다.",
+  "allzero": {
+    "source": "data/processed/wafer_table.csv n_allzero_sensors > 0",
+    "n_eval": 215,
+    "n_missing": 147
+  },
+  "events": [
+    {
+      "event": "head_13",
+      "start": 13,
+      "stop": 33
+    },
+    {
+      "event": "dresser_102",
+      "start": 102,
+      "stop": 120
+    },
+    {
+      "event": "head_120",
+      "start": 120,
+      "stop": 140
+    }
+  ],
+  "rows": 99,
+  "this_file": "2026-12-22_김혜연_r2r_vm_check.csv"
+}
