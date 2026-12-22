@@ -1,0 +1,237 @@
+{
+  "plan": "docs/plans/2026-12-22_김혜연_r2r_rate_plan.md",
+  "author": "김혜연",
+  "tag": "FV1",
+  "featureset_source": "features_v1",
+  "run_date": "2026-12-22",
+  "script": "src/r2r/rate_compare.py",
+  "command": "python -m src.r2r.rate_compare",
+  "git": {
+    "commit": "d82fca2545a1b161483d56b2cc7fc331fad043e0",
+    "branch": "r2r/rate-compare",
+    "uncommitted_files": 0
+  },
+  "environment": {
+    "python": "3.13.2",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "scikit_learn": "1.9.1",
+    "xgboost": "3.2.0",
+    "os": "Windows-11-10.0.26300-SP0"
+  },
+  "runtime_sec": 17.8,
+  "seed": 42,
+  "n_jobs_xgb": 2,
+  "inputs": {
+    "data/processed/wafer_table.csv": "3aaf498e8562d6e8e55247a33e30b51f8f3c410055eea59e4321400af4ce89ce",
+    "data/processed/features_v1.csv": "31aefa89f84aa209535a03fe12190f7cd4fbd43177be11ba51b22acbde7fc4f8"
+  },
+  "scope": "A-123 train+val, 이상치 제외. test·data/locked/ 미사용. 사후 탐색 (preregistration 판정 무관)",
+  "split": {
+    "n_head": 216,
+    "n_train": 216,
+    "n_eval": 215,
+    "onset": 107
+  },
+  "rates": [
+    0,
+    2,
+    4,
+    8,
+    16
+  ],
+  "alphas": [
+    0.2,
+    0.5
+  ],
+  "primary_alpha": 0.2,
+  "phase_step": 2,
+  "n_phases": 50,
+  "target": "180초 × 학습 평균 MRR",
+  "goal": 26957.194125,
+  "tolerance_pct": 5,
+  "sustained_runs": 5,
+  "models": {
+    "mean": "학습 평균",
+    "rf_start6": "RF 200, min_leaf 5, start 6",
+    "xgb_start10": "XGBoost 3.2 고정 설정, n_jobs 2, start10, NaN 그대로",
+    "gp_start10": "Constant×RBF(ARD)+White, normalize_y, restarts 5, start10 중앙값 대치·표준화(학습 기준)",
+    "gp_start10_sigma": "gp_start10 예측 + α_k = clip(α·σ_ref²/σ_k², 0, 1)"
+  },
+  "start10": [
+    "start_BACKING_FILM_w",
+    "start_DRESSER_w",
+    "start_POLISH_TABLE_w",
+    "start_DRESSER_TABLE_w",
+    "start_MEMBRANE_w",
+    "start_PSHEET_w",
+    "since_BACKING_FILM_w",
+    "since_DRESSER_w",
+    "since_MEMBRANE_w",
+    "since_PSHEET_w"
+  ],
+  "gp": {
+    "kernel": "0.736**2 * RBF(length_scale=[100, 100, 6.05, 100, 100, 100, 0.142, 0.069, 62.4, 72.8]) + WhiteKernel(noise_level=0.362)",
+    "n_warnings": 5,
+    "sd_ref": 2.1448999289181705,
+    "sd_target_min": 3.08179008840656,
+    "sd_target_median": 3.172395669047474,
+    "sd_target_max": 3.172395669047474
+  },
+  "scenarios": {
+    "step": "onset부터 ×0.9",
+    "drift": "onset 1.0 → 마지막 0.9 선형",
+    "replacement": "normal 실행을 리셋 직후 구간으로 잘라 평가"
+  },
+  "replacement": {
+    "rule": "평가 구간 A-123 연속 start 감소 ≥ 범위의 20%",
+    "events": [
+      {
+        "event": "head_13",
+        "start": 13,
+        "stop": 33
+      },
+      {
+        "event": "dresser_102",
+        "start": 102,
+        "stop": 120
+      },
+      {
+        "event": "head_120",
+        "start": 120,
+        "stop": 140
+      }
+    ],
+    "polish_table_resets": [
+      10,
+      17,
+      21,
+      43,
+      57,
+      72,
+      78,
+      93,
+      101,
+      108,
+      120,
+      124,
+      129,
+      134,
+      143,
+      148,
+      157,
+      166,
+      180,
+      187,
+      198,
+      208
+    ],
+    "polish_table_windows": [
+      [
+        10,
+        17
+      ],
+      [
+        17,
+        21
+      ],
+      [
+        21,
+        31
+      ],
+      [
+        43,
+        53
+      ],
+      [
+        57,
+        67
+      ],
+      [
+        72,
+        78
+      ],
+      [
+        78,
+        88
+      ],
+      [
+        93,
+        101
+      ],
+      [
+        101,
+        108
+      ],
+      [
+        108,
+        118
+      ],
+      [
+        120,
+        124
+      ],
+      [
+        124,
+        129
+      ],
+      [
+        129,
+        134
+      ],
+      [
+        134,
+        143
+      ],
+      [
+        143,
+        148
+      ],
+      [
+        148,
+        157
+      ],
+      [
+        157,
+        166
+      ],
+      [
+        166,
+        176
+      ],
+      [
+        180,
+        187
+      ],
+      [
+        187,
+        197
+      ],
+      [
+        198,
+        208
+      ],
+      [
+        208,
+        215
+      ]
+    ],
+    "note": "이벤트 3건, 통계 없이 사례별 기술. dresser_102는 head_120 때문에 18장으로 잘림"
+  },
+  "judgment": {
+    "case": "step",
+    "alpha": 0.2,
+    "rates": [
+      2,
+      4,
+      8,
+      16
+    ],
+    "min_pass": 3,
+    "margin_pctp": 0.3,
+    "result": "계측 빈도가 성능을 좌우한다"
+  },
+  "memo_adjust_seconds": "연마 시간 보정량(초)은 목표 180초 기준이다. A-123 실제 두 구간 시간 합의 중앙값은 약 276초다 (12/19 보고서 1절). 실제 시간으로 환산할 때는 비율로 읽는다.",
+  "this_file": "2026-12-22_김혜연_FV1_r2r_rate_summary.csv",
+  "rows": 320
+}

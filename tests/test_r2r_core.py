@@ -9,7 +9,7 @@ import pandas as pd
 
 import src.r2r_recalibration as orig
 from src.r2r.controller import measurement_mask, run_r2r
-from src.r2r.data import load, split_at
+from src.r2r.data import FEATURES_START10, load, load_start10, split_at
 from src.r2r.metrics import events, regression
 from src.r2r.predictors import Predictor, base_predictions
 from src.r2r.repro_1219 import a123_feedback, compare
@@ -72,9 +72,26 @@ class TestCausality(unittest.TestCase):
         self.assertFalse(out.measured.any())
         np.testing.assert_array_equal(out.pred, self.base)
 
-    def test_sigma_not_yet(self):
-        with self.assertRaises(NotImplementedError):
+    def test_sigma_requires_ref(self):
+        with self.assertRaises(AssertionError):
             self.run_(self.y, sigma=np.ones(self.n))
+
+    def test_sigma_equal_ref_is_plain_ewma(self):
+        a = self.run_(self.y)
+        b = self.run_(self.y, sigma=np.full(self.n, 2.), sigma_ref=2.)
+        np.testing.assert_allclose(b.pred, a.pred, rtol=1e-12)
+
+    def test_sigma_large_ignores_measurement(self):
+        out = self.run_(self.y, sigma=np.full(self.n, 1e6), sigma_ref=1.)
+        np.testing.assert_allclose(out.pred, self.base, atol=1e-6)
+
+    def test_sigma_causal(self):
+        sig = np.linspace(1, 3, self.n)
+        ref = self.run_(self.y, sigma=sig, sigma_ref=2.)
+        for i in range(0, self.n, 7):
+            y2 = self.y.copy()
+            y2[(self.ends >= self.starts[i]) | ~ref.measured.to_numpy()] += 1000.
+            self.assertEqual(self.run_(y2, sigma=sig, sigma_ref=2.).pred.iloc[i], ref.pred.iloc[i])
 
     def test_custom_mask_equals_rate_mask(self):
         m = measurement_mask(self.n, 25, 10)
@@ -82,10 +99,10 @@ class TestCausality(unittest.TestCase):
         pd.testing.assert_frame_equal(a, b)
 
     def test_predictor_rejects_overlapping_train(self):
-        d = load()["A-123"]
+        d = load_start10()["A-123"]
         train, target = split_at(d, 216)
         bad = pd.concat([train, target.iloc[:1]])                  # 대상 첫 웨이퍼가 학습에 섞임
-        for p in ("mean", "rf_start6"):
+        for p in ("mean", "rf_start6", "xgb_start10", "gp_start10"):
             with self.assertRaises(AssertionError):
                 base_predictions(p, bad, target)
 
@@ -103,6 +120,24 @@ class TestCausality(unittest.TestCase):
         spy = Spy()
         base_predictions(spy, train, t2)
         self.assertFalse(spy.seen & set(zip(target.WAFER_ID, target.STAGE)))
+
+
+class TestStart10(unittest.TestCase):
+    def test_merge_keeps_rows_and_inputs_are_start_time(self):
+        a, b = load(), load_start10()
+        for g in a:
+            self.assertEqual(len(a[g]), len(b[g]))
+            pd.testing.assert_frame_equal(a[g], b[g][a[g].columns])
+        self.assertEqual(len(FEATURES_START10), 10)
+        self.assertNotIn("since_POLISH_TABLE_w", FEATURES_START10)
+        self.assertTrue(all(c.startswith(("start_", "since_")) for c in FEATURES_START10))
+
+    def test_new_predictors_ignore_target_labels(self):
+        train, target = split_at(load_start10()["A-123"], 216)
+        t2 = target.assign(MRR=-1.)
+        for p in ("xgb_start10", "gp_start10"):
+            np.testing.assert_array_equal(base_predictions(p, train, target),
+                                          base_predictions(p, train, t2))
 
 
 class TestScenariosAndMetrics(unittest.TestCase):

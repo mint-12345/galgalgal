@@ -26,6 +26,25 @@ def load(table=TABLE):
     return {g: d.reset_index(drop=True) for g, d in w.groupby("group")}
 
 
+FEATURES_FILE = "data/processed/features_v1.csv"
+# since_POLISH_TABLE_w는 리셋 누락 오류 열이라 제외 (#24)
+SINCE4 = [f"since_{x}_w" for x in ("BACKING_FILM", "DRESSER", "MEMBRANE", "PSHEET")]
+FEATURES_START10 = FEATURES_START6 + SINCE4
+
+
+def load_start10(table=TABLE, features=FEATURES_FILE):
+    """load() + features_v1의 since_* 4개를 키로 병합. MRR은 wafer_table 것만 쓴다."""
+    groups = load(table)
+    f = pd.read_csv(ROOT / features, usecols=["WAFER_ID", "STAGE"] + SINCE4)
+    assert not f.duplicated(["WAFER_ID", "STAGE"]).any()
+    out = {}
+    for g, d in groups.items():
+        m = d.merge(f, on=["WAFER_ID", "STAGE"], how="left", validate="one_to_one")
+        assert len(m) == len(d) and (m.t_start.to_numpy() == d.t_start.to_numpy()).all()
+        out[g] = m
+    return out
+
+
 def split_at(d, n_head):
     """앞 n_head장 중 대상 첫 웨이퍼 시작 전에 끝난 것 = 학습, 나머지 = 대상 (12/19 feedback과 같음)."""
     start = d.t_start.iloc[n_head]
