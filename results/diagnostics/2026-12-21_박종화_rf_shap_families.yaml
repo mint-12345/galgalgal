@@ -1,0 +1,22 @@
+date: 2026-12-21
+author: 박종화
+script: src/explore/rf_shap.py
+git_commit: 16dec97eb84860d2c3124e04e5f6a29afc94c2c4
+script_dirty: True
+nature: 사후 탐색 (보고서 1절 근거). 정식 SR·공동 SR 판정은 바꾸지 않음
+input: data/processed/features_v1.csv + feature_families_v1.csv + folds_v1.csv + wafer_table.csv(MRR) + results/diagnostics/2026-11-01_박종화_sr_candidates.csv
+featureset: features_v1
+data: train+val, 이상치 제외, A-456 940 / B-456 951 (dimred 주 집합)
+features: dimred.feature_pool() 106개
+model: RandomForestRegressor(max_features=1.0, random_state=42, n_estimators=100), 테이블별, 결측=학습 쪽 중앙값
+shap: TreeExplainer, 폴드별 평가 쪽 웨이퍼만, 가법성 assert
+folds: folds_v1 바깥 25폴드 (5반복 x 5)
+seed: 42
+reproduction: rf_pool RMSE가 2026-11-16_김혜연_FV1_dimred_compare.csv와 1e-6 이내 (assert)
+versions:
+  python: 3.12.3
+  sklearn: 1.9.1
+  shap: 0.54.1
+  numpy: 2.5.3
+  pandas: 3.0.6
+  scipy: 1.18.1

@@ -1,0 +1,13 @@
+metric,value,note,top_A,top_B
+feature_spearman_106,0.8462050028969443,피처 106개 |SHAP| 평균의 순위 상관,,
+family_spearman_share,0.9761904761904763,계열 8개 비율(합)의 순위 상관,,
+family_spearman_per_feature,0.9523809523809524,계열 8개 피처당 비율의 순위 상관 (계열 크기 영향 제거),,
+top10_overlap,8.0,상위 10개 피처 겹침 수,auc_PCHAMBER_s1;mean_DRESSER_s1;mean_DRESSER_s2;auc_CENTER_s1;auc_SLURRY_A_s1;auc_RIPPLE_s1;auc_EDGE_s1;mean_SLURRY_A_s1;auc_MAIN_OUTER_s1;auc_SLURRY_C_s1,auc_RIPPLE_s1;auc_MAIN_OUTER_s1;auc_CENTER_s1;auc_PCHAMBER_s1;auc_SLURRY_C_s1;mean_DRESSER_s1;mean_DRESSER_s2;auc_SLURRY_A_s1;std_EDGE_s1;std_MAIN_OUTER_s1
+top20_both_n,14.0,두 테이블 모두 상위 20에 든 피처 수,,
+top20_both_same_direction,1.0,그중 값-SHAP 방향(스피어만 부호)이 같은 비율,,
+top10_share_A-456,0.7090584221134743,A-456 상위 10개가 차지하는 비율,,
+pls1_prior_best_rank_A-456,1.0,A-456 PLS1 사전 예상 4개 중 최고 순위,,
+sr10_in_top20_A-456,5.0,A-456 정식 SR 후보 10개 중 SHAP 상위 20 안에 든 수,,
+top10_share_B-456,0.7851592726962103,B-456 상위 10개가 차지하는 비율,,
+pls1_prior_best_rank_B-456,2.0,B-456 PLS1 사전 예상 4개 중 최고 순위,,
+sr10_in_top20_B-456,4.0,B-456 정식 SR 후보 10개 중 SHAP 상위 20 안에 든 수,,
