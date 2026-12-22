@@ -1,0 +1,27 @@
+date: 2026-12-22
+author: 박종화
+script: src/explore/preston_compare.py
+git_commit: 16dec97eb84860d2c3124e04e5f6a29afc94c2c4
+script_dirty: True
+nature: 사후 탐색 (3차 자문 후속, 보고서 1절). 정식 SR·공동 SR 판정은 바꾸지 않음
+input: data/processed/features_v1.csv + folds_v1.csv + wafer_table.csv(MRR) + results/2026-11-16_김혜연_FV1_dimred_compare.csv + results/2026-12-21_박종화_FV1_rf_shap_cv.csv
+featureset: features_v1
+data: train+val, 이상치 제외, A-456 940 / B-456 951 (정식 SR 주 집합)
+P: P1_on
+V: k에 흡수 (상대속도 정의 불가, physics_summary 2절)
+t: dur_POLISH_s1
+counters: mean_BACKING_FILM_s1, mean_DRESSER_s1, mean_POLISH_TABLE_s1, mean_DRESSER_TABLE_s1 (학습 쪽 평균·표준편차로 표준화)
+sr_equations: sr/results 브랜치 2026-11-01_박종화_sr_selection.csv의 1se, x1.10 식. 폴드마다 상수 재적합
+sr_reproduction: sr_final 폴드 RMSE 평균이 2026-11-01_박종화_FV1_sr_folds.csv와 1e-4 이내 (assert)
+optimistic: sr_final, sr_short는 식 선택에 같은 폴드를 써서 낙관적
+seed: 42
+test: Nadeau-Bengio 보정 t (MSE), 탐색적 참고
+versions:
+  python: 3.12.3
+  sklearn: 1.9.1
+  numpy: 2.5.3
+  pandas: 3.0.6
+  scipy: 1.18.1
+beta_note: log(MRR) = a + β·log(dur_POLISH_s1) [+ 통제]. 12/22 김혜연 11/03 점검(diag/mrr-time)과 정의를 맞춘 표.
+    집합: all = train+val 이상치 제외 전체(김혜연과 같음), main = SR 주 집합(이 보고서). 절삭 = dur의 1~99 백분위.
+    통제 = t_start + start_{U}_w 6개 (z-score, 10/14·11/03과 같음). 진단용, 성능 아님.
