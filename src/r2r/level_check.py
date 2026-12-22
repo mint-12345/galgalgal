@@ -40,7 +40,8 @@ def check(groups):
         q = p - p.mean() + ref
         rows.append(dict(group="A-123", model=m, featureset=FEATURESETS[m], n_train=len(train),
                          n_eval=len(y), onset=onset, pred_mean=p.mean(), actual_mean=y.mean(),
-                         corr=np.corrcoef(p, y)[0, 1] if p.std() > 0 else np.nan,
+                         # 상수 예측(mean)은 상관이 정의되지 않음 (std는 부동소수점 오차로 0이 아닐 수 있어 ptp로 판별)
+                         corr=np.corrcoef(p, y)[0, 1] if np.ptp(p) > 0 else np.nan,
                          rms_normal=rms(y, p), rms_x09=rms(.9 * y, p), rms_x11=rms(1.1 * y, p),
                          level_ref=ref, rms_level_normal=rms(y, q), rms_level_x09=rms(.9 * y, q)))
     return pd.DataFrame(rows)
