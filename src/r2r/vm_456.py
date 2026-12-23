@@ -210,6 +210,7 @@ def plot(summary, path):
             line(ax, range(len(RATES)), q, c, k, ls, label)
         ax.set_xticks(range(len(RATES)), [str(r) for r in RATES])
         ax.set_xlabel("계측률 (%)")
+        ax.set_ylim(4.5, 10)                      # 패널 이름이 점과 겹치지 않게
         ax.text(.03, .91, f"({'ab'[i]}) {g}", transform=ax.transAxes)
     axes[0].set_ylabel("제거량 오차 (%)")
     finish(fig, axes, path)
@@ -220,10 +221,21 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=ROOT / "results")
     ap.add_argument("--date", default=dt.date.today().isoformat())
+    ap.add_argument("--plot-only", action="store_true", help="저장된 summary csv로 그림만 그린다")
     args = ap.parse_args()
     stem = f"{args.date}_{AUTHOR}_{TAG}_vm_456"
     paths = {k: args.out / f"{stem}_{k}" for k in ("runs", "summary")}
     fig_path = args.out / "figures" / f"{stem}_fig.png"
+    if args.plot_only:
+        if fig_path.exists():
+            sys.exit(f"이미 있음, 덮어쓰지 않는다: {fig_path}")
+        import matplotlib
+        matplotlib.use("Agg")
+        from .plot_report_figs import set_style
+        set_style()
+        plot(pd.read_csv(paths["summary"].with_suffix(".csv")), fig_path)
+        print(fig_path)
+        return
     for p in [p.with_suffix(e) for p in paths.values() for e in (".csv", ".yaml")] + [fig_path]:
         if p.exists():
             sys.exit(f"이미 있음, 덮어쓰지 않는다: {p}")
